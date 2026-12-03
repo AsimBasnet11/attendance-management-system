@@ -1,0 +1,24 @@
+# PostgreSQL for the Attendance Management System.
+#   docker compose up -d
+# Then set DB_ENGINE=postgres in backend/.env and run migrations.
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: attendance-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-attendance}
+      POSTGRES_USER: ${POSTGRES_USER:-attendance}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-attendance}
+    ports:
+      - "5432:5432"
+    volumes:
+      - attendance_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-attendance} -d ${POSTGRES_DB:-attendance}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  attendance_pgdata:

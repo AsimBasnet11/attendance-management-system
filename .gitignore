@@ -1,0 +1,26 @@
+# Python
+__pycache__/
+*.py[cod]
+*.sqlite3
+db.sqlite3
+.venv/
+venv/
+staticfiles/
+media/
+
+# Environment
+.env
+.env.local
+
+# Node / Vite
+node_modules/
+dist/
+.vite/
+
+# Logs & editor
+*.log
+*.err
+Thumbs.db
+.DS_Store
+.idea/
+.vscode/
