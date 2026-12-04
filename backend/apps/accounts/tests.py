@@ -1,6 +1,7 @@
 from django.test import TestCase
 from rest_framework.test import APIClient
 
+from apps.accounts.roles import ensure_roles
 from apps.core.testutils import make_user
 
 
@@ -74,6 +75,38 @@ class AuthenticationTests(TestCase):
         self.assertEqual(response.status_code, 400)
 
 
+class BaselinePermissionTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        ensure_roles()
+        cls.supervisor = make_user("perm_sup", "supervisor")
+        cls.manager = make_user("perm_pm", "project_manager")
+
+    def test_supervisor_gets_baseline_self_service(self):
+        perms = self.supervisor.get_all_permissions()
+        for code in (
+            "leaves.view_leaverequest",
+            "leaves.add_leaverequest",
+            "projects.view_project",
+            "worklogs.add_worklog",
+        ):
+            self.assertIn(code, perms)
+
+    def test_supervisor_keeps_extra_role_permissions(self):
+        self.assertIn(
+            "attendance.view_all_attendance",
+            self.supervisor.get_all_permissions(),
+        )
+
+    def test_manager_gets_attendance_baseline(self):
+        perms = self.manager.get_all_permissions()
+        for code in (
+            "attendance.view_attendance",
+            "attendance.add_attendancecorrection",
+        ):
+            self.assertIn(code, perms)
+
+
 class UserManagementTests(TestCase):
     @classmethod
     def setUpTestData(cls):
@@ -114,6 +147,17 @@ class UserManagementTests(TestCase):
         client = APIClient()
         client.force_authenticate(self.supervisor)
         self.assertEqual(client.get("/api/users/").status_code, 403)
+
+    def test_user_list_query_count_is_bounded(self):
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+
+        client = APIClient()
+        client.force_authenticate(self.admin)
+        with CaptureQueriesContext(connection) as queries:
+            response = client.get("/api/users/")
+        self.assertEqual(response.status_code, 200)
+        self.assertLess(len(queries), 20)
 
     def test_project_manager_can_read_users_but_not_create(self):
         client = APIClient()

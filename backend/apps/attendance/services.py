@@ -1,7 +1,8 @@
 from django.core.exceptions import ValidationError
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.utils import timezone
 
+from apps.core.db import retry_on_db_lock
 from apps.core.utils import today
 
 from .models import Attendance, AttendanceCorrection
@@ -14,12 +15,16 @@ def _get_today_record(user, for_update=False):
     return qs.filter(user=user, date=today()).first()
 
 
+@retry_on_db_lock
 @transaction.atomic
 def check_in(user, at=None):
     at = at or timezone.now()
-    record, _ = Attendance.objects.select_for_update().get_or_create(
-        user=user, date=today()
-    )
+    try:
+        record, _ = Attendance.objects.select_for_update().get_or_create(
+            user=user, date=today()
+        )
+    except IntegrityError:
+        raise ValidationError("You have already checked in today.")
     if record.status == Attendance.Status.ON_LEAVE:
         raise ValidationError("You are on approved leave today.")
     if record.check_in:
@@ -31,6 +36,7 @@ def check_in(user, at=None):
     return record
 
 
+@retry_on_db_lock
 @transaction.atomic
 def check_out(user, at=None):
     at = at or timezone.now()
@@ -52,6 +58,7 @@ def check_out(user, at=None):
     return record
 
 
+@retry_on_db_lock
 @transaction.atomic
 def break_in(user, at=None):
     at = at or timezone.now()
@@ -62,12 +69,15 @@ def break_in(user, at=None):
         raise ValidationError("You have already checked out today.")
     if record.break_in and not record.break_out:
         raise ValidationError("A break is already in progress.")
+    if record.break_in:
+        raise ValidationError("You have already taken your break today.")
     record.break_in = at
     record.break_out = None
     record.save()
     return record
 
 
+@retry_on_db_lock
 @transaction.atomic
 def break_out(user, at=None):
     at = at or timezone.now()
@@ -86,8 +96,10 @@ def break_out(user, at=None):
     return record
 
 
+@retry_on_db_lock
 @transaction.atomic
 def approve_correction(correction, reviewer, note=""):
+    correction = AttendanceCorrection.objects.select_for_update().get(pk=correction.pk)
     if correction.status != AttendanceCorrection.Status.PENDING:
         raise ValidationError("Only pending corrections can be approved.")
 
@@ -124,7 +136,10 @@ def approve_correction(correction, reviewer, note=""):
     return correction
 
 
+@retry_on_db_lock
+@transaction.atomic
 def reject_correction(correction, reviewer, note=""):
+    correction = AttendanceCorrection.objects.select_for_update().get(pk=correction.pk)
     if correction.status != AttendanceCorrection.Status.PENDING:
         raise ValidationError("Only pending corrections can be rejected.")
     correction.status = AttendanceCorrection.Status.REJECTED

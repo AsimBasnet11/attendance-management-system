@@ -1,8 +1,20 @@
+from django.db import OperationalError
+from rest_framework import status
+from rest_framework.response import Response
 from rest_framework.views import exception_handler
 
 
 def api_exception_handler(exc, context):
     """Return a consistent error envelope: {detail, errors}."""
+    if isinstance(exc, OperationalError) and "database is locked" in str(exc).lower():
+        return Response(
+            {
+                "detail": "The server is busy. Please try again.",
+                "errors": None,
+            },
+            status=status.HTTP_503_SERVICE_UNAVAILABLE,
+        )
+
     response = exception_handler(exc, context)
     if response is None:
         return response

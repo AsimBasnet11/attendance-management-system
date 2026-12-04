@@ -28,7 +28,9 @@ class ProjectViewSet(viewsets.ModelViewSet):
         qs = Project.objects.select_related("manager", "created_by").prefetch_related(
             Prefetch(
                 "assignments",
-                queryset=ProjectAssignment.objects.select_related("user", "assigned_by"),
+                queryset=ProjectAssignment.objects.select_related(
+                    "user", "user__role", "assigned_by", "assigned_by__role"
+                ),
             )
         )
         if not user_has_any_perm(self.request.user, "projects.view_all_projects"):
@@ -64,7 +66,9 @@ class ProjectViewSet(viewsets.ModelViewSet):
     @action(detail=True, methods=["get"])
     def assignments(self, request, pk=None):
         project = self.get_object()
-        qs = project.assignments.select_related("user", "assigned_by").filter(is_active=True)
+        qs = project.assignments.select_related(
+            "user", "user__role", "assigned_by", "assigned_by__role"
+        ).filter(is_active=True)
         return Response(ProjectAssignmentSerializer(qs, many=True).data)
 
     @action(detail=True, methods=["post"])

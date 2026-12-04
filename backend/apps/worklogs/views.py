@@ -3,6 +3,7 @@ from rest_framework.exceptions import PermissionDenied
 from rest_framework.permissions import SAFE_METHODS
 
 from apps.core.permissions import require_perm, user_has_any_perm
+from apps.core.query import date_param, month_param
 
 from .models import WorkLog
 from .serializers import WorkLogSerializer
@@ -21,16 +22,15 @@ class WorkLogViewSet(viewsets.ModelViewSet):
             qs = qs.filter(user=self.request.user)
 
         params = self.request.query_params
-        if params.get("date_from"):
-            qs = qs.filter(date__gte=params["date_from"])
-        if params.get("date_to"):
-            qs = qs.filter(date__lte=params["date_to"])
-        if params.get("month"):
-            try:
-                year, month = params["month"].split("-")
-                qs = qs.filter(date__year=int(year), date__month=int(month))
-            except (ValueError, TypeError):
-                pass
+        date_from = date_param(params, "date_from")
+        if date_from:
+            qs = qs.filter(date__gte=date_from)
+        date_to = date_param(params, "date_to")
+        if date_to:
+            qs = qs.filter(date__lte=date_to)
+        month = month_param(params)
+        if month:
+            qs = qs.filter(date__year=month[0], date__month=month[1])
         return qs
 
     def get_permissions(self):

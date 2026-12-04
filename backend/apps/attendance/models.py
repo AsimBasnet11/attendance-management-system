@@ -83,9 +83,19 @@ class Attendance(models.Model):
         if self.status == self.Status.ON_LEAVE:
             return
 
+        # Keep the accumulated total for legacy rows, but never ignore a
+        # manually entered break pair. Using max() avoids double-counting when
+        # break_out() has already added the same minutes to the total.
+        break_minutes = self.total_break_minutes or 0
+        if self.break_in and self.break_out:
+            break_minutes = max(
+                break_minutes, minutes_between(self.break_in, self.break_out)
+            )
+        self.total_break_minutes = break_minutes
+
         if self.check_in and self.check_out:
             span = minutes_between(self.check_in, self.check_out)
-            self.total_work_minutes = max(0, span - (self.total_break_minutes or 0))
+            self.total_work_minutes = max(0, span - break_minutes)
             rules = settings.ATTENDANCE
             if self.total_work_minutes >= rules["WORK_DAY_MINUTES"]:
                 self.status = self.Status.PRESENT

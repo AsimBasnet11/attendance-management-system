@@ -6,11 +6,13 @@ from django.db import transaction
 from django.utils import timezone
 
 from apps.attendance.models import Attendance
+from apps.core.db import retry_on_db_lock
 from apps.core.utils import daterange
 
 from .models import LeaveBalance, LeaveRequest, month_bounds, next_month
 
 
+@retry_on_db_lock
 def ensure_balance(user, year, month):
     balance, _ = LeaveBalance.objects.get_or_create(
         user=user,
@@ -86,8 +88,10 @@ def check_availability(user, leave_type, start_date, end_date):
             )
 
 
+@retry_on_db_lock
 @transaction.atomic
 def approve_leave(leave, reviewer, note=""):
+    leave = LeaveRequest.objects.select_for_update().get(pk=leave.pk)
     if leave.status != LeaveRequest.Status.PENDING:
         raise ValidationError("Only pending leave requests can be approved.")
 
@@ -118,7 +122,10 @@ def approve_leave(leave, reviewer, note=""):
     return leave
 
 
+@retry_on_db_lock
+@transaction.atomic
 def reject_leave(leave, reviewer, note=""):
+    leave = LeaveRequest.objects.select_for_update().get(pk=leave.pk)
     if leave.status != LeaveRequest.Status.PENDING:
         raise ValidationError("Only pending leave requests can be rejected.")
     leave.status = LeaveRequest.Status.REJECTED

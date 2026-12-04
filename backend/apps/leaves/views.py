@@ -7,6 +7,7 @@ from rest_framework.response import Response
 
 from apps.accounts.models import User
 from apps.core.permissions import require_perm, user_has_any_perm
+from apps.core.query import date_param
 from apps.core.utils import today
 
 from . import services
@@ -40,10 +41,12 @@ class LeaveBalanceViewSet(viewsets.ModelViewSet):
         ):
             try:
                 year_i, month_i = int(year), int(month)
-                for user in User.objects.filter(is_active=True):
-                    services.ensure_balance(user, year_i, month_i)
+                if not 1 <= month_i <= 12:
+                    raise ValueError
             except (TypeError, ValueError):
-                pass
+                raise ValidationError({"month": "Enter a valid year and month."})
+            for user in User.objects.filter(is_active=True):
+                services.ensure_balance(user, year_i, month_i)
         return super().list(request, *args, **kwargs)
 
     @action(detail=False, methods=["get"])
@@ -65,10 +68,12 @@ class LeaveRequestViewSet(viewsets.ModelViewSet):
         if not user_has_any_perm(self.request.user, "leaves.view_all_leave"):
             qs = qs.filter(user=self.request.user)
         params = self.request.query_params
-        if params.get("date_from"):
-            qs = qs.filter(end_date__gte=params["date_from"])
-        if params.get("date_to"):
-            qs = qs.filter(start_date__lte=params["date_to"])
+        date_from = date_param(params, "date_from")
+        if date_from:
+            qs = qs.filter(end_date__gte=date_from)
+        date_to = date_param(params, "date_to")
+        if date_to:
+            qs = qs.filter(start_date__lte=date_to)
         if params.get("mine") == "true":
             qs = qs.filter(user=self.request.user)
         return qs
@@ -106,7 +111,9 @@ class LeaveRequestViewSet(viewsets.ModelViewSet):
         serializer = ReviewLeaveSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         try:
-            services.approve_leave(leave, request.user, serializer.validated_data.get("note", ""))
+            leave = services.approve_leave(
+                leave, request.user, serializer.validated_data.get("note", "")
+            )
         except DjangoValidationError as exc:
             message = exc.messages[0] if hasattr(exc, "messages") else str(exc)
             raise ValidationError({"detail": message})
@@ -118,7 +125,9 @@ class LeaveRequestViewSet(viewsets.ModelViewSet):
         serializer = ReviewLeaveSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         try:
-            services.reject_leave(leave, request.user, serializer.validated_data.get("note", ""))
+            leave = services.reject_leave(
+                leave, request.user, serializer.validated_data.get("note", "")
+            )
         except DjangoValidationError as exc:
             message = exc.messages[0] if hasattr(exc, "messages") else str(exc)
             raise ValidationError({"detail": message})
