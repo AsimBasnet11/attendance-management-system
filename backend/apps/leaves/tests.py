@@ -139,6 +139,29 @@ class LeaveWorkflowTests(TestCase):
         approve = sup_client.post(f"/api/leaves/{response.data['id']}/approve/", {}, format="json")
         self.assertEqual(approve.status_code, 403)
 
+    def test_approving_same_leave_twice_rejected(self):
+        client = APIClient()
+        client.force_authenticate(self.employee)
+        response = self._submit(client, date(2026, 11, 2), date(2026, 11, 2))
+        self.assertEqual(response.status_code, 201, response.data)
+
+        admin_client = APIClient()
+        admin_client.force_authenticate(self.admin)
+        first = admin_client.post(
+            f"/api/leaves/{response.data['id']}/approve/", {}, format="json"
+        )
+        self.assertEqual(first.status_code, 200, first.data)
+        second = admin_client.post(
+            f"/api/leaves/{response.data['id']}/approve/", {}, format="json"
+        )
+        self.assertEqual(second.status_code, 400)
+
+    def test_invalid_leave_date_filter_returns_400(self):
+        client = APIClient()
+        client.force_authenticate(self.employee)
+        response = client.get("/api/leaves/?date_from=not-a-date")
+        self.assertEqual(response.status_code, 400)
+
     def test_overlapping_leave_rejected(self):
         client = APIClient()
         client.force_authenticate(self.employee)

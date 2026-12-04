@@ -2,6 +2,23 @@
 
 from django.contrib.auth.models import Permission
 
+# Every active user gets these self-service permissions regardless of role.
+# Roles then add their own extra permissions on top of this baseline.
+BASELINE_PERMISSIONS = [
+    "attendance.view_attendance",
+    "attendance.add_attendancecorrection",
+    "attendance.view_attendancecorrection",
+    "leaves.view_leaverequest",
+    "leaves.add_leaverequest",
+    "leaves.change_leaverequest",
+    "leaves.view_leavebalance",
+    "projects.view_project",
+    "worklogs.view_worklog",
+    "worklogs.add_worklog",
+    "worklogs.change_worklog",
+    "worklogs.delete_worklog",
+]
+
 ROLE_DEFINITIONS = {
     "administrator": {
         "name": "Administrator",
@@ -44,20 +61,7 @@ ROLE_DEFINITIONS = {
     "employee": {
         "name": "Employee",
         "description": "Own attendance, own leave, assigned projects and own daily work logs.",
-        "permissions": [
-            "attendance.view_attendance",
-            "attendance.add_attendancecorrection",
-            "attendance.view_attendancecorrection",
-            "leaves.view_leaverequest",
-            "leaves.add_leaverequest",
-            "leaves.change_leaverequest",
-            "leaves.view_leavebalance",
-            "projects.view_project",
-            "worklogs.view_worklog",
-            "worklogs.add_worklog",
-            "worklogs.change_worklog",
-            "worklogs.delete_worklog",
-        ],
+        "permissions": list(BASELINE_PERMISSIONS),
     },
 }
 

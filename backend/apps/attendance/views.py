@@ -9,6 +9,7 @@ from rest_framework.response import Response
 
 from apps.accounts.models import User
 from apps.core.permissions import require_perm, user_has_any_perm
+from apps.core.query import date_param, month_param
 from apps.core.utils import today
 
 from . import services
@@ -42,16 +43,15 @@ class AttendanceViewSet(viewsets.ModelViewSet):
             qs = qs.filter(user=self.request.user)
 
         params = self.request.query_params
-        if params.get("date_from"):
-            qs = qs.filter(date__gte=params["date_from"])
-        if params.get("date_to"):
-            qs = qs.filter(date__lte=params["date_to"])
-        if params.get("month"):
-            try:
-                year, month = params["month"].split("-")
-                qs = qs.filter(date__year=int(year), date__month=int(month))
-            except (ValueError, TypeError):
-                pass
+        date_from = date_param(params, "date_from")
+        if date_from:
+            qs = qs.filter(date__gte=date_from)
+        date_to = date_param(params, "date_to")
+        if date_to:
+            qs = qs.filter(date__lte=date_to)
+        month = month_param(params)
+        if month:
+            qs = qs.filter(date__year=month[0], date__month=month[1])
         return qs
 
     def get_permissions(self):
@@ -134,10 +134,12 @@ class AttendanceCorrectionViewSet(viewsets.ModelViewSet):
         if not user_has_any_perm(self.request.user, "attendance.review_correction"):
             qs = qs.filter(user=self.request.user)
         params = self.request.query_params
-        if params.get("date_from"):
-            qs = qs.filter(date__gte=params["date_from"])
-        if params.get("date_to"):
-            qs = qs.filter(date__lte=params["date_to"])
+        date_from = date_param(params, "date_from")
+        if date_from:
+            qs = qs.filter(date__gte=date_from)
+        date_to = date_param(params, "date_to")
+        if date_to:
+            qs = qs.filter(date__lte=date_to)
         if params.get("mine") == "true":
             qs = qs.filter(user=self.request.user)
         return qs
@@ -184,7 +186,7 @@ class AttendanceCorrectionViewSet(viewsets.ModelViewSet):
         serializer = ReviewCorrectionSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         try:
-            services.approve_correction(
+            correction = services.approve_correction(
                 correction, request.user, serializer.validated_data.get("note", "")
             )
         except DjangoValidationError as exc:
@@ -198,7 +200,7 @@ class AttendanceCorrectionViewSet(viewsets.ModelViewSet):
         serializer = ReviewCorrectionSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         try:
-            services.reject_correction(
+            correction = services.reject_correction(
                 correction, request.user, serializer.validated_data.get("note", "")
             )
         except DjangoValidationError as exc:

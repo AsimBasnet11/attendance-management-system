@@ -77,6 +77,12 @@ class WorkLogTests(TestCase):
         self.assertEqual(response.status_code, 400)
         self.assertIn("24", str(response.data))
 
+    def test_invalid_month_filter_rejected(self):
+        client = APIClient()
+        client.force_authenticate(self.employee)
+        response = client.get("/api/worklogs/?month=not-a-month")
+        self.assertEqual(response.status_code, 400)
+
     def test_future_worklog_rejected(self):
         future = (date.today() + timedelta(days=2)).isoformat()
         client = APIClient()

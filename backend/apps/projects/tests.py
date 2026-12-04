@@ -36,10 +36,23 @@ class ProjectAccessTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.data["count"], 2)
 
-    def test_supervisor_has_no_project_access(self):
+    def test_supervisor_sees_only_assigned_projects(self):
         client = APIClient()
         client.force_authenticate(self.supervisor)
-        self.assertEqual(client.get("/api/projects/").status_code, 403)
+        response = client.get("/api/projects/")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["count"], 0)
+
+    def test_project_list_query_count_is_bounded(self):
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+
+        client = APIClient()
+        client.force_authenticate(self.manager)
+        with CaptureQueriesContext(connection) as queries:
+            response = client.get("/api/projects/")
+        self.assertEqual(response.status_code, 200)
+        self.assertLess(len(queries), 20)
 
     def test_manager_can_create_project(self):
         client = APIClient()

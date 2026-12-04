@@ -31,6 +31,18 @@ class AttendanceCalculationTests(TestCase):
         self.assertEqual(record.total_work_minutes, 510)
         self.assertEqual(record.status, Attendance.Status.PRESENT)
 
+    def test_manual_break_times_are_subtracted(self):
+        record = Attendance.objects.create(
+            user=self.user,
+            date=self.day,
+            check_in=dt(self.day, 9),
+            check_out=dt(self.day, 18),
+            break_in=dt(self.day, 12),
+            break_out=dt(self.day, 13),
+        )
+        self.assertEqual(record.total_break_minutes, 60)
+        self.assertEqual(record.total_work_minutes, 480)
+
     def test_half_day_status(self):
         record = Attendance.objects.create(
             user=self.user,
@@ -98,11 +110,13 @@ class AttendanceApiTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.data["count"], 2)
 
-    def test_project_manager_cannot_access_attendance(self):
+    def test_project_manager_can_view_own_attendance(self):
         manager = make_user("att_pm", "project_manager")
         client = APIClient()
         client.force_authenticate(manager)
-        self.assertEqual(client.get("/api/attendance/records/").status_code, 403)
+        response = client.get("/api/attendance/records/")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["count"], 0)
 
     def test_employee_cannot_manually_create_attendance(self):
         client = APIClient()
@@ -173,6 +187,25 @@ class AttendanceApiTests(TestCase):
         client.force_authenticate(employee)
         response = client.post("/api/attendance/records/break-in/")
         self.assertEqual(response.status_code, 400)
+
+    def test_second_break_same_day_rejected(self):
+        employee = make_user("onebreakuser", "employee")
+        client = APIClient()
+        client.force_authenticate(employee)
+        self.assertEqual(client.post("/api/attendance/records/check-in/").status_code, 200)
+        self.assertEqual(client.post("/api/attendance/records/break-in/").status_code, 200)
+        self.assertEqual(client.post("/api/attendance/records/break-out/").status_code, 200)
+
+        second = client.post("/api/attendance/records/break-in/")
+        self.assertEqual(second.status_code, 400)
+        self.assertIn("already taken", str(second.data))
+
+    def test_invalid_date_filters_return_400(self):
+        client = APIClient()
+        client.force_authenticate(self.admin)
+        for query in ("date_from=not-a-date", "date_to=9999-99-99", "month=not-a-month"):
+            response = client.get(f"/api/attendance/records/?{query}")
+            self.assertEqual(response.status_code, 400, query)
 
 
 class CorrectionWorkflowTests(TestCase):
@@ -247,6 +280,20 @@ class CorrectionWorkflowTests(TestCase):
         self.assertEqual(rejected.status_code, 200)
         self.assertEqual(rejected.data["status"], "rejected")
         self.assertFalse(Attendance.objects.filter(user=self.employee, date=day).exists())
+
+    def test_approving_same_correction_twice_rejected(self):
+        day = date(2026, 1, 12)
+        response = self._create_correction(day)
+        sup_client = APIClient()
+        sup_client.force_authenticate(self.supervisor)
+        first = sup_client.post(
+            f"/api/attendance/corrections/{response.data['id']}/approve/", {}, format="json"
+        )
+        self.assertEqual(first.status_code, 200)
+        second = sup_client.post(
+            f"/api/attendance/corrections/{response.data['id']}/approve/", {}, format="json"
+        )
+        self.assertEqual(second.status_code, 400)
 
     def test_employee_only_sees_own_corrections(self):
         other = make_user("corr_other", "employee")

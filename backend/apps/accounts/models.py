@@ -1,6 +1,8 @@
 from django.contrib.auth.models import AbstractUser, Permission, UserManager as DjangoUserManager
 from django.db import models
 
+from .roles import BASELINE_PERMISSIONS
+
 
 class Role(models.Model):
     """A configurable bundle of permissions assigned to users."""
@@ -67,6 +69,7 @@ class User(AbstractUser):
         return f"{self.get_full_name() or self.username} ({self.employee_code})"
 
     def save(self, *args, **kwargs):
+        self.__dict__.pop("_all_permissions_cache", None)
         if self.email:
             self.email = self.email.strip().lower()
         super().save(*args, **kwargs)
@@ -74,12 +77,52 @@ class User(AbstractUser):
     def get_all_permissions(self, obj=None):
         if not self.is_active:
             return set()
-        perms = super().get_all_permissions(obj)
+        if obj is not None:
+            return super().get_all_permissions(obj)
+
+        cached = getattr(self, "_all_permissions_cache", None)
+        if cached is not None:
+            return cached
+
+        if self.is_superuser:
+            perms = super().get_all_permissions()
+            self._all_permissions_cache = perms
+            return perms
+
+        prefetched = getattr(self, "_prefetched_objects_cache", {})
+        perms = set(BASELINE_PERMISSIONS)
+
+        if "user_permissions" in prefetched:
+            direct = self.user_permissions.all()
+        else:
+            direct = self.user_permissions.select_related("content_type").all()
+        perms |= {f"{p.content_type.app_label}.{p.codename}" for p in direct}
+
+        if "groups" in prefetched:
+            group_perms = (
+                permission
+                for group in self.groups.all()
+                for permission in group.permissions.all()
+            )
+        else:
+            group_perms = Permission.objects.filter(
+                group__user=self
+            ).select_related("content_type")
+        perms |= {
+            f"{p.content_type.app_label}.{p.codename}" for p in group_perms
+        }
+
         if self.role_id:
-            role_perms = self.role.permissions.select_related("content_type").all()
-            perms = perms | {
+            role_cache = getattr(self.role, "_prefetched_objects_cache", {})
+            if "permissions" in role_cache:
+                role_perms = self.role.permissions.all()
+            else:
+                role_perms = self.role.permissions.select_related("content_type").all()
+            perms |= {
                 f"{p.content_type.app_label}.{p.codename}" for p in role_perms
             }
+
+        self._all_permissions_cache = perms
         return perms
 
     def has_perm(self, perm, obj=None):

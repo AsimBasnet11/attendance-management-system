@@ -94,7 +94,11 @@ class ChangePasswordView(APIView):
 
 
 class UserViewSet(viewsets.ModelViewSet):
-    queryset = User.objects.select_related("role").prefetch_related("role__permissions__content_type")
+    queryset = User.objects.select_related("role").prefetch_related(
+        "role__permissions__content_type",
+        "user_permissions__content_type",
+        "groups__permissions__content_type",
+    )
     serializer_class = UserSerializer
     filterset_fields = ["role", "is_active", "department"]
     search_fields = ["username", "first_name", "last_name", "email", "employee_code", "department", "designation"]
