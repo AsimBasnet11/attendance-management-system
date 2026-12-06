@@ -243,7 +243,7 @@ function ResetPasswordModal({ open, onClose, user, onSaved }) {
 }
 
 export default function Users() {
-  const { user: currentUser } = useAuth()
+  const { user: currentUser, can } = useAuth()
   const toast = useToast()
   const [search, setSearch] = useState('')
   const [roleFilter, setRoleFilter] = useState('')
@@ -255,7 +255,8 @@ export default function Users() {
   const [deleteTarget, setDeleteTarget] = useState(null)
   const [deleting, setDeleting] = useState(false)
 
-  const roles = useList('/roles/', { page_size: 50, ordering: 'name' })
+  const canManage = can('accounts.add_user') || can('accounts.change_user')
+  const roles = useList(canManage ? '/roles/' : null, { page_size: 50, ordering: 'name' })
   const users = useList('/users/', {
     search: search || undefined,
     role: roleFilter || undefined,
@@ -298,9 +299,11 @@ export default function Users() {
   return (
     <div className="page-stack">
       <PageHeader title="User management" subtitle="Create accounts, assign roles and keep the employee directory current.">
-        <button type="button" className="btn btn-primary" onClick={openCreate}>
-          <Plus size={16} /> Add user
-        </button>
+        {can('accounts.add_user') ? (
+          <button type="button" className="btn btn-primary" onClick={openCreate}>
+            <Plus size={16} /> Add user
+          </button>
+        ) : null}
       </PageHeader>
 
       <div className="stat-grid">
@@ -313,12 +316,14 @@ export default function Users() {
       <Card bodyClassName="table-card-body">
         <div className="filter-bar">
           <SearchInput value={search} onChange={(value) => { setSearch(value); setPage(1) }} placeholder="Search name, email or code…" />
-          <select value={roleFilter} onChange={(event) => { setRoleFilter(event.target.value); setPage(1) }}>
-            <option value="">All roles</option>
-            {roles.results.map((role) => (
-              <option key={role.id} value={role.id}>{role.name}</option>
-            ))}
-          </select>
+          {roles.results.length ? (
+            <select value={roleFilter} onChange={(event) => { setRoleFilter(event.target.value); setPage(1) }}>
+              <option value="">All roles</option>
+              {roles.results.map((role) => (
+                <option key={role.id} value={role.id}>{role.name}</option>
+              ))}
+            </select>
+          ) : null}
           <select value={activeFilter} onChange={(event) => { setActiveFilter(event.target.value); setPage(1) }}>
             <option value="">All accounts</option>
             <option value="true">Active</option>
@@ -369,9 +374,13 @@ export default function Users() {
                       <td>{fmtDate(item.date_of_joining)}</td>
                       <td><Badge status={item.is_active ? 'active' : 'inactive'}>{item.is_active ? 'Active' : 'Inactive'}</Badge></td>
                       <td className="row-actions">
-                        <button type="button" className="icon-btn" onClick={() => openEdit(item)} aria-label="Edit user"><Pencil size={15} /></button>
-                        <button type="button" className="icon-btn" onClick={() => setResetTarget(item)} aria-label="Reset password"><KeyRound size={15} /></button>
-                        {currentUser && currentUser.id !== item.id ? (
+                        {can('accounts.change_user') ? (
+                          <>
+                            <button type="button" className="icon-btn" onClick={() => openEdit(item)} aria-label="Edit user"><Pencil size={15} /></button>
+                            <button type="button" className="icon-btn" onClick={() => setResetTarget(item)} aria-label="Reset password"><KeyRound size={15} /></button>
+                          </>
+                        ) : null}
+                        {can('accounts.delete_user') && currentUser && currentUser.id !== item.id ? (
                           <button type="button" className="icon-btn danger" onClick={() => setDeleteTarget(item)} aria-label="Delete user"><Trash2 size={15} /></button>
                         ) : null}
                       </td>

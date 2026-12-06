@@ -28,7 +28,7 @@ const NAV_ITEMS = [
   { to: '/leave', label: 'Leave', icon: CalendarDays, perm: 'leaves.view_leaverequest' },
   { to: '/worklogs', label: 'Work Logs', icon: ClipboardList, perm: 'worklogs.view_worklog' },
   { to: '/projects', label: 'Projects', icon: FolderKanban, perm: 'projects.view_project' },
-  { to: '/users', label: 'Users', icon: Users, perm: 'accounts.add_user' },
+  { to: '/users', label: 'Users', icon: Users, any: ['accounts.view_user', 'accounts.add_user'] },
   { to: '/roles', label: 'Roles & Permissions', icon: ShieldCheck, perm: 'accounts.manage_roles' },
 ]
 

@@ -44,7 +44,7 @@ export default function App() {
         <Route path="worklogs" element={<RequirePerm perm="worklogs.view_worklog"><WorkLogs /></RequirePerm>} />
         <Route path="projects" element={<RequirePerm perm="projects.view_project"><Projects /></RequirePerm>} />
         <Route path="projects/:id" element={<RequirePerm perm="projects.view_project"><ProjectDetail /></RequirePerm>} />
-        <Route path="users" element={<RequirePerm perm="accounts.add_user"><Users /></RequirePerm>} />
+        <Route path="users" element={<RequirePerm any={['accounts.view_user', 'accounts.add_user']}><Users /></RequirePerm>} />
         <Route path="roles" element={<RequirePerm perm="accounts.manage_roles"><Roles /></RequirePerm>} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
