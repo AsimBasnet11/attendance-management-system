@@ -5,3 +5,4 @@ django-cors-headers==4.4.0
 django-filter==24.3
 python-dotenv==1.0.1
 psycopg[binary]==3.2.13
+uvicorn[standard]
