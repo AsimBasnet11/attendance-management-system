@@ -28,12 +28,14 @@ SECRET_KEY = os.getenv("DJANGO_SECRET_KEY", "dev-only-insecure-secret-key-change
 DEBUG = env_bool("DJANGO_DEBUG", True)
 ALLOWED_HOSTS = [
     h.strip()
-    for h in os.getenv(
-        "DJANGO_ALLOWED_HOSTS",
-        "localhost,127.0.0.1,attendance-management-system-f5nc.onrender.com"
-    ).split(",")
+    for h in os.getenv("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1").split(",")
     if h.strip()
 ]
+# Render injects RENDER_EXTERNAL_HOSTNAME (e.g. "my-app.onrender.com") on every
+# service, so the deployed hostname is always allowed without hard-coding it.
+_render_hostname = os.getenv("RENDER_EXTERNAL_HOSTNAME", "").strip()
+if _render_hostname and _render_hostname not in ALLOWED_HOSTS:
+    ALLOWED_HOSTS.append(_render_hostname)
 INSTALLED_APPS = [
     "django.contrib.admin",
     "django.contrib.auth",
@@ -58,6 +60,8 @@ INSTALLED_APPS = [
 MIDDLEWARE = [
     "corsheaders.middleware.CorsMiddleware",
     "django.middleware.security.SecurityMiddleware",
+    # Serves collected static files (incl. Django admin CSS/JS) in production.
+    "whitenoise.middleware.WhiteNoiseMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
@@ -95,7 +99,16 @@ ASGI_APPLICATION = "config.asgi.application"
 # SQLite, which comfortably handles the expected 30-35 concurrent users.
 DB_ENGINE = os.getenv("DB_ENGINE", "sqlite").lower()
 
-if DB_ENGINE in ("postgres", "postgresql"):
+DATABASE_URL = os.getenv("DATABASE_URL", "").strip()
+
+if DATABASE_URL:
+    # Render (and most PaaS providers) supply the full database URL.
+    import dj_database_url
+
+    DATABASES = {
+        "default": dj_database_url.parse(DATABASE_URL, conn_max_age=60)
+    }
+elif DB_ENGINE in ("postgres", "postgresql"):
     DATABASES = {
         "default": {
             "ENGINE": "django.db.backends.postgresql",
@@ -140,6 +153,26 @@ STATIC_ROOT = BASE_DIR / "staticfiles"
 MEDIA_URL = "media/"
 MEDIA_ROOT = BASE_DIR / "media"
 
+STORAGES = {
+    "default": {
+        "BACKEND": "django.core.files.storage.FileSystemStorage",
+    },
+    "staticfiles": {
+        # Compressed (and manifest-hashed) files for the production server.
+        "BACKEND": (
+            "whitenoise.storage.CompressedManifestStaticFilesStorage"
+            if not DEBUG
+            else "django.contrib.staticfiles.storage.StaticFilesStorage"
+        ),
+    },
+}
+
+# Built React app (frontend/dist). In production Django serves it directly, so
+# the frontend and API share one origin/URL. Override with FRONTEND_DIST_DIR.
+FRONTEND_DIST_DIR = Path(
+    os.getenv("FRONTEND_DIST_DIR", BASE_DIR.parent / "frontend" / "dist")
+)
+
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 # ---------------------------------------------------------------------------
@@ -174,15 +207,31 @@ SIMPLE_JWT = {
 # ---------------------------------------------------------------------------
 # CORS
 # ---------------------------------------------------------------------------
+def _normalize_origin(origin):
+    # Origins have no path: "https://app.example.com/" must become
+    # "https://app.example.com" or the browser's Origin header never matches.
+    return origin.strip().rstrip("/")
+
+
 CORS_ALLOWED_ORIGINS = [
-    o.strip()
+    _normalize_origin(o)
     for o in os.getenv(
         "CORS_ALLOWED_ORIGINS",
-        "http://localhost:5173,https://attendance-management-system-f5nc.onrender.com/",
+        "http://localhost:5173,http://127.0.0.1:5173",
     ).split(",")
     if o.strip()
 ]
+_render_external_url = _normalize_origin(os.getenv("RENDER_EXTERNAL_URL", ""))
+if _render_external_url and _render_external_url not in CORS_ALLOWED_ORIGINS:
+    CORS_ALLOWED_ORIGINS.append(_render_external_url)
 CORS_ALLOW_CREDENTIALS = True
+
+# Django rejects cross-site POSTs unless the origin is trusted. Only HTTPS
+# origins qualify; same-origin production traffic needs none of this, but a
+# separately hosted frontend (set CORS_ALLOWED_ORIGINS) then works too.
+CSRF_TRUSTED_ORIGINS = [
+    o for o in CORS_ALLOWED_ORIGINS if o.startswith("https://")
+]
 
 # In local development Vite may pick a different port if 5173 is busy.
 # Allow any localhost/127.0.0.1 port so login never breaks from a port drift.
@@ -203,6 +252,22 @@ ATTENDANCE = {
     "MONTHLY_HALF_LEAVE": env_int("MONTHLY_HALF_LEAVE", 1),     # 1 half day / month
     "MAX_WORKLOG_HOURS": env_int("MAX_WORKLOG_HOURS", 24),
 }
+
+# ---------------------------------------------------------------------------
+# Security (production only: DEBUG=False)
+# ---------------------------------------------------------------------------
+if not DEBUG:
+    # Render terminates TLS and forwards the original scheme.
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+    SECURE_SSL_REDIRECT = env_bool("DJANGO_SECURE_SSL_REDIRECT", True)
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+    SECURE_CONTENT_TYPE_NOSNIFF = True
+    SECURE_HSTS_SECONDS = env_int("DJANGO_HSTS_SECONDS", 31536000)
+    SECURE_HSTS_INCLUDE_SUBDOMAINS = env_bool(
+        "DJANGO_HSTS_INCLUDE_SUBDOMAINS", True
+    )
+    X_FRAME_OPTIONS = "DENY"
 
 LOGGING = {
     "version": 1,

@@ -1,6 +1,9 @@
 import axios from 'axios'
 
-const baseURL = import.meta.env.VITE_API_URL || 'http://127.0.0.1:8000/api'
+// In production Django serves this app, so the API is same-origin at /api.
+// Locally Vite (5173) calls Django on 8000. Set VITE_API_URL only when the
+// frontend is hosted separately from the backend.
+const baseURL = import.meta.env.VITE_API_URL || (import.meta.env.DEV ? 'http://127.0.0.1:8000/api' : '/api')
 
 export const api = axios.create({ baseURL })
 

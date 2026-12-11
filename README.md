@@ -240,6 +240,12 @@ cd frontend
 npm run build                         # outputs frontend/dist
 ```
 
+### Deploying to Render
+
+The app is prepared for a single Render Web Service (Django serves the built
+frontend + API) with Render PostgreSQL — see **[docs/DEPLOY_RENDER.md](docs/DEPLOY_RENDER.md)**
+for the step-by-step guide (Blueprint via `render.yaml` or manual setup).
+
 
 ---
 

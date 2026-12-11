@@ -1,0 +1,37 @@
+# Render Blueprint: one Web Service (Django serves the built React app + API)
+# plus one PostgreSQL database. Deploy guide: docs/DEPLOY_RENDER.md
+services:
+  - type: web
+    name: attendance-management-system
+    runtime: python
+    plan: free
+    autoDeploy: true
+    buildCommand: ./build.sh
+    # $PORT is injected by Render; migrate first so a fresh database is ready
+    # before Gunicorn starts accepting traffic. --workers 2 suits ~35 users
+    # on the free instance; raise it on larger plans.
+    startCommand: cd backend && python manage.py migrate --noinput && gunicorn config.wsgi:application --bind 0.0.0.0:$PORT --workers 2 --threads 4 --timeout 120
+    healthCheckPath: /api/health/
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.3
+      - key: NODE_VERSION
+        value: 22.17.1
+      - key: DJANGO_DEBUG
+        value: "false"
+      - key: DJANGO_SECRET_KEY
+        generateValue: true
+      - key: DJANGO_TIME_ZONE
+        value: Asia/Kathmandu
+      - key: DATABASE_URL
+        fromDatabase:
+          name: attendance-db
+          property: connectionString
+
+databases:
+  - name: attendance-db
+    # Free PostgreSQL expires 30 days after creation on Render (1 GB).
+    # Upgrade this database to a paid plan before expiry, or it is deleted.
+    plan: free
+    databaseName: attendance
+    user: attendance
