@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import {
   KeyRound,
   Pencil,
@@ -374,7 +374,7 @@ export default function Users() {
                       <td>{fmtDate(item.date_of_joining)}</td>
                       <td><Badge status={item.is_active ? 'active' : 'inactive'}>{item.is_active ? 'Active' : 'Inactive'}</Badge></td>
                       <td className="row-actions">
-                        {can('accounts.change_user') ? (
+                        {can('accounts.manage_roles') ? (
                           <>
                             <button type="button" className="icon-btn" onClick={() => openEdit(item)} aria-label="Edit user"><Pencil size={15} /></button>
                             <button type="button" className="icon-btn" onClick={() => setResetTarget(item)} aria-label="Reset password"><KeyRound size={15} /></button>

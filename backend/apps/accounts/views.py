@@ -9,13 +9,16 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework_simplejwt.exceptions import TokenError
 from rest_framework_simplejwt.tokens import RefreshToken
+from rest_framework_simplejwt.views import TokenRefreshView
 
 from apps.core.permissions import require_perm
 
 from .models import Role, User
 from .serializers import (
+    ActiveUserTokenRefreshSerializer,
     AdminSetPasswordSerializer,
     ChangePasswordSerializer,
+    blacklist_user_refresh_tokens,
     LoginSerializer,
     MeSerializer,
     PermissionSerializer,
@@ -35,6 +38,10 @@ PERMISSION_APPS = {
 def tokens_for(user):
     refresh = RefreshToken.for_user(user)
     return {"access": str(refresh.access_token), "refresh": str(refresh)}
+
+
+class RefreshView(TokenRefreshView):
+    serializer_class = ActiveUserTokenRefreshSerializer
 
 
 class LoginView(APIView):
@@ -106,9 +113,11 @@ class UserViewSet(viewsets.ModelViewSet):
     ordering = ["first_name", "last_name"]
 
     def get_permissions(self):
-        if self.action in ("create",):
+        if self.action in ("set_password",):
+            perms = ("accounts.manage_roles",)
+        elif self.action in ("create",):
             perms = ("accounts.add_user",)
-        elif self.action in ("update", "partial_update", "set_password"):
+        elif self.action in ("update", "partial_update"):
             perms = ("accounts.change_user",)
         elif self.action in ("destroy",):
             perms = ("accounts.delete_user",)
@@ -128,6 +137,7 @@ class UserViewSet(viewsets.ModelViewSet):
         serializer.is_valid(raise_exception=True)
         user.set_password(serializer.validated_data["new_password"])
         user.save(update_fields=["password"])
+        blacklist_user_refresh_tokens(user)
         return Response({"detail": "Password updated successfully."})
 
 

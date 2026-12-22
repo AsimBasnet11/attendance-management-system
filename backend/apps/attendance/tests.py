@@ -4,7 +4,6 @@ from django.test import TestCase
 from django.utils import timezone
 from rest_framework.test import APIClient
 
-from apps.accounts.models import Role
 from apps.accounts.roles import ensure_roles
 from apps.attendance.models import Attendance, AttendanceCorrection
 from apps.core.testutils import make_user

@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { cloneElement, isValidElement, useEffect, useId } from 'react'
 import { createPortal } from 'react-dom'
 import { AlertTriangle, Inbox, Search, X } from 'lucide-react'
 import { classNames, initials, statusLabel } from '../utils/format'
@@ -111,15 +111,18 @@ export function Card({ title, subtitle, actions, children, className, bodyClassN
 }
 
 export function Field({ label, htmlFor, error, hint, required, children, className }) {
+  const generatedId = useId().replace(/:/g, '');
+  const childId = isValidElement(children) && children.props.id ? children.props.id : generatedId;
+  const fieldChild = isValidElement(children) ? cloneElement(children, { id: childId }) : children;
   return (
     <div className={classNames('field', className)}>
       {label ? (
-        <label htmlFor={htmlFor}>
+        <label htmlFor={htmlFor || childId}>
           {label}
           {required ? <span className="required">*</span> : null}
         </label>
       ) : null}
-      {children}
+      {fieldChild}
       {hint && !error ? <span className="field-hint">{hint}</span> : null}
       {error ? <span className="field-error">{error}</span> : null}
     </div>

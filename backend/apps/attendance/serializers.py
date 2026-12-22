@@ -48,6 +48,14 @@ class AttendanceSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError({"break_in": "A check-in time is required before a break."})
         return attrs
 
+    def update(self, instance, validated_data):
+        # Manual break-pair edits are authoritative: drop the accumulated
+        # total so Attendance.calculate() recomputes from the pair instead
+        # of keeping a stale, larger legacy total (max semantics).
+        if "break_in" in validated_data or "break_out" in validated_data:
+            instance.total_break_minutes = 0
+        return super().update(instance, validated_data)
+
 
 class AttendanceCorrectionSerializer(serializers.ModelSerializer):
     user = UserSummarySerializer(read_only=True)

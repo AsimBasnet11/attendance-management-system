@@ -2,7 +2,7 @@ from pathlib import Path
 
 from django.conf import settings
 from django.db import connection
-from django.http import FileResponse, Http404, JsonResponse
+from django.http import FileResponse, Http404, HttpResponse, JsonResponse
 from django.urls import include, path, re_path
 from django.contrib import admin
 
@@ -77,6 +77,16 @@ def serve_frontend(request, path=""):
 
     # Everything else (/, /login, /attendance, ...) is a React Router route.
     return _file_response(index, cache_control="no-cache")
+
+
+def api_not_found(request, exception=None):
+    """Unmatched /api/ paths return the standard JSON error envelope."""
+    if request.path.startswith("/api/"):
+        return JsonResponse({"detail": "Not found.", "errors": None}, status=404)
+    return HttpResponse("Not Found", status=404)
+
+
+handler404 = api_not_found
 
 
 urlpatterns = [

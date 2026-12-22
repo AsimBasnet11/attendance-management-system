@@ -52,10 +52,15 @@ class WorkLogViewSet(viewsets.ModelViewSet):
     def update(self, request, *args, **kwargs):
         instance = self.get_object()
         self._assert_can_modify(instance)
-        if "user_id" in request.data and int(request.data["user_id"]) != instance.user_id:
+        if "user_id" in request.data:
             from rest_framework.exceptions import ValidationError
 
-            raise ValidationError({"user_id": "The owner of a work log cannot be changed."})
+            try:
+                owner_id = int(request.data["user_id"])
+            except (TypeError, ValueError):
+                raise ValidationError({"user_id": "The owner must be a valid user id."})
+            if owner_id != instance.user_id:
+                raise ValidationError({"user_id": "The owner of a work log cannot be changed."})
         return super().update(request, *args, **kwargs)
 
     def destroy(self, request, *args, **kwargs):

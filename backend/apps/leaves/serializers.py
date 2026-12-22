@@ -1,7 +1,4 @@
-from datetime import date
-
 from django.core.exceptions import ValidationError as DjangoValidationError
-from django.utils import timezone
 from rest_framework import serializers
 
 from apps.accounts.models import User
@@ -28,6 +25,21 @@ class LeaveBalanceSerializer(serializers.ModelSerializer):
             "half_entitlement", "adjustment_full_days", "adjustment_half_days",
             "full_days_used", "half_days_used", "full_available", "half_available",
         )
+
+    def validate(self, attrs):
+        for field in ("adjustment_full_days", "adjustment_half_days"):
+            value = attrs.get(field)
+            if value is not None and not -366 <= value <= 366:
+                raise serializers.ValidationError(
+                    {field: "Adjustment must be between -366 and 366 days."}
+                )
+        for field in ("full_entitlement", "half_entitlement"):
+            value = attrs.get(field)
+            if value is not None and not 0 <= value <= 366:
+                raise serializers.ValidationError(
+                    {field: "Entitlement must be between 0 and 366 days."}
+                )
+        return attrs
 
     def get_full_days_used(self, obj):
         return getattr(obj, "full_days_used", 0)

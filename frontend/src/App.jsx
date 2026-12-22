@@ -1,16 +1,18 @@
+import { lazy } from 'react'
 import { Navigate, Route, Routes } from 'react-router-dom'
 import Layout from './components/Layout'
 import { RequireAuth, RequirePerm } from './components/ProtectedRoute'
 import Login from './pages/Login'
-import Dashboard from './pages/Dashboard'
-import Attendance from './pages/Attendance'
-import Corrections from './pages/Corrections'
-import Leave from './pages/Leave'
-import WorkLogs from './pages/WorkLogs'
-import Projects from './pages/Projects'
-import ProjectDetail from './pages/ProjectDetail'
-import Users from './pages/Users'
-import Roles from './pages/Roles'
+
+const Dashboard = lazy(() => import('./pages/Dashboard'))
+const Attendance = lazy(() => import('./pages/Attendance'))
+const Corrections = lazy(() => import('./pages/Corrections'))
+const Leave = lazy(() => import('./pages/Leave'))
+const WorkLogs = lazy(() => import('./pages/WorkLogs'))
+const Projects = lazy(() => import('./pages/Projects'))
+const ProjectDetail = lazy(() => import('./pages/ProjectDetail'))
+const Users = lazy(() => import('./pages/Users'))
+const Roles = lazy(() => import('./pages/Roles'))
 
 export default function App() {
   return (

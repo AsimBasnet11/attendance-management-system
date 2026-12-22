@@ -1,5 +1,5 @@
 from django.core.exceptions import ValidationError as DjangoValidationError
-from django.utils import timezone
+from django.db.models import Prefetch
 from rest_framework import status, viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import ValidationError
@@ -22,7 +22,13 @@ class LeaveBalanceViewSet(viewsets.ModelViewSet):
     http_method_names = ["get", "patch", "put", "head", "options"]
 
     def get_queryset(self):
-        qs = LeaveBalance.objects.select_related("user", "user__role")
+        qs = LeaveBalance.objects.select_related("user", "user__role").prefetch_related(
+            Prefetch(
+                "user__leave_requests",
+                queryset=LeaveRequest.objects.filter(status=LeaveRequest.Status.APPROVED),
+                to_attr="approved_requests_cache",
+            )
+        )
         if not user_has_any_perm(self.request.user, "leaves.view_all_leave"):
             qs = qs.filter(user=self.request.user)
         return qs
@@ -35,18 +41,15 @@ class LeaveBalanceViewSet(viewsets.ModelViewSet):
     def list(self, request, *args, **kwargs):
         year = request.query_params.get("year")
         month = request.query_params.get("month")
-        if (
-            year and month
-            and user_has_any_perm(request.user, "leaves.view_all_leave")
-        ):
+        if year and month:
             try:
                 year_i, month_i = int(year), int(month)
                 if not 1 <= month_i <= 12:
                     raise ValueError
             except (TypeError, ValueError):
                 raise ValidationError({"month": "Enter a valid year and month."})
-            for user in User.objects.filter(is_active=True):
-                services.ensure_balance(user, year_i, month_i)
+            if user_has_any_perm(request.user, "leaves.view_all_leave"):
+                services.ensure_balances_for_month(year_i, month_i)
         return super().list(request, *args, **kwargs)
 
     @action(detail=False, methods=["get"])

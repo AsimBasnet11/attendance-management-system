@@ -1,5 +1,4 @@
 from datetime import date, timedelta
-from decimal import Decimal
 
 from django.test import TestCase
 from rest_framework.test import APIClient

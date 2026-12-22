@@ -466,7 +466,7 @@ export default function Attendance() {
             subtitle="Monthly records with calculated work and break durations."
             actions={
               <div className="inline-controls">
-                <input type="month" value={month} onChange={(event) => setMonth(event.target.value)} />
+                <input type="month" aria-label="Month" value={month} onChange={(event) => setMonth(event.target.value)} />
                 <button type="button" className="icon-btn" onClick={myRecords.reload} aria-label="Refresh"><RefreshCw size={16} /></button>
               </div>
             }

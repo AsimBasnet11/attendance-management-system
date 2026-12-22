@@ -1,14 +1,14 @@
 from datetime import timedelta
 
 from django.db.models import Count, Q, Sum
-from django.utils import timezone
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts.models import User
 from apps.attendance.models import Attendance, AttendanceCorrection
 from apps.leaves.models import LeaveBalance, LeaveRequest
-from apps.projects.models import Project, ProjectAssignment
+from apps.leaves.services import attach_usage
+from apps.projects.models import Project
 from apps.worklogs.models import WorkLog
 
 from .permissions import user_has_any_perm
@@ -37,6 +37,8 @@ class DashboardSummaryView(APIView):
         balance = LeaveBalance.objects.filter(
             user=user, year=day.year, month=day.month
         ).first()
+        if balance:
+            balance = attach_usage(balance)
         leave_balance = None
         if balance:
             leave_balance = {

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import {
   CalendarDays,
   CheckCircle2,
@@ -24,7 +24,6 @@ import {
   InfoGrid,
   Modal,
   PageHeader,
-  Pagination,
   Spinner,
   StatCard,
   Tabs,
@@ -479,7 +478,7 @@ export default function Leave() {
           subtitle="Entitlements, manual adjustments and usage for every active employee."
           actions={
             <div className="inline-controls">
-              <input type="month" value={balanceMonth} onChange={(event) => setBalanceMonth(event.target.value)} />
+              <input type="month" aria-label="Month" value={balanceMonth} onChange={(event) => setBalanceMonth(event.target.value)} />
               <button type="button" className="icon-btn" onClick={balances.reload} aria-label="Refresh"><RefreshCw size={16} /></button>
             </div>
           }

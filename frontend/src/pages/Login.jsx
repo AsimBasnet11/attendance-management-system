@@ -139,22 +139,24 @@ export default function Login() {
             </button>
           </form>
 
-          <div className="demo-accounts">
-            <span>Demo accounts</span>
-            <div className="demo-grid">
-              {DEMO_ACCOUNTS.map((account) => (
-                <button
-                  key={account.username}
-                  type="button"
-                  onClick={() => setForm({ username: account.username, password: account.password })}
-                >
-                  <strong>{account.label}</strong>
-                  <small>{account.username}</small>
-                </button>
-              ))}
+          {import.meta.env.DEV ? (
+            <div className="demo-accounts">
+              <span>Demo accounts</span>
+              <div className="demo-grid">
+                {DEMO_ACCOUNTS.map((account) => (
+                  <button
+                    key={account.username}
+                    type="button"
+                    onClick={() => setForm({ username: account.username, password: account.password })}
+                  >
+                    <strong>{account.label}</strong>
+                    <small>{account.username}</small>
+                  </button>
+                ))}
+              </div>
+              <p>Click a role to fill its demo credentials.</p>
             </div>
-            <p>Click a role to fill its demo credentials.</p>
-          </div>
+          ) : null}
         </div>
       </section>
     </div>

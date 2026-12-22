@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { Suspense, useEffect, useRef, useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import {
   CalendarDays,
@@ -19,7 +19,7 @@ import {
 import { api, getErrorMessage } from '../api/client'
 import { useAuth } from '../context/AuthContext'
 import { useToast } from '../context/ToastContext'
-import { Avatar, Field, Modal, Spinner } from './ui'
+import { Avatar, Field, FullScreenLoader, Modal, Spinner } from './ui'
 
 const NAV_ITEMS = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true },
@@ -262,7 +262,9 @@ export default function Layout() {
         </header>
 
         <main className="page-wrap">
-          <Outlet />
+          <Suspense fallback={<FullScreenLoader />}>
+            <Outlet />
+          </Suspense>
         </main>
       </div>
 

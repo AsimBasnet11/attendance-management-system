@@ -25,7 +25,11 @@ def api_exception_handler(exc, context):
 
     if isinstance(data, dict):
         if "detail" in data and len(data) == 1:
-            detail = str(data["detail"])
+            raw_detail = data["detail"]
+            if isinstance(raw_detail, (list, tuple)) and raw_detail:
+                detail = str(raw_detail[0])
+            else:
+                detail = str(raw_detail)
         else:
             errors = data
             # Build a readable message from the first field error.

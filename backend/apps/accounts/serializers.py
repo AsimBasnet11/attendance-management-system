@@ -1,7 +1,30 @@
 from django.contrib.auth import authenticate
 from django.contrib.auth.password_validation import validate_password
 from django.db import transaction
+from django.utils import timezone
 from rest_framework import serializers
+from rest_framework.exceptions import AuthenticationFailed
+from rest_framework_simplejwt.serializers import TokenRefreshSerializer
+from rest_framework_simplejwt.token_blacklist.models import BlacklistedToken, OutstandingToken
+from rest_framework_simplejwt.tokens import RefreshToken
+
+
+class ActiveUserTokenRefreshSerializer(TokenRefreshSerializer):
+    """Stock refresh flow, plus: deleted/inactive users cannot mint tokens."""
+
+    def validate(self, attrs):
+        token = RefreshToken(attrs["refresh"])
+        user = User.objects.filter(id=token.payload.get("user_id")).first()
+        if user is None or not user.is_active:
+            raise AuthenticationFailed("User is inactive or deleted.")
+        return super().validate(attrs)
+
+
+def blacklist_user_refresh_tokens(user):
+    """Revoke every outstanding refresh token for a user (post password change)."""
+    outstanding = OutstandingToken.objects.filter(user=user, expires_at__gt=timezone.now())
+    for token in outstanding:
+        BlacklistedToken.objects.get_or_create(token=token)
 
 from .models import Role, User
 
@@ -24,6 +47,18 @@ class RoleSerializer(serializers.ModelSerializer):
             "permissions", "permission_ids", "users_count", "created_at",
         )
         read_only_fields = ("is_system", "created_at")
+
+    def validate(self, attrs):
+        if (
+            self.instance
+            and self.instance.is_system
+            and "slug" in attrs
+            and attrs["slug"] != self.instance.slug
+        ):
+            raise serializers.ValidationError(
+                {"slug": "The slug of a system role cannot be changed."}
+            )
+        return attrs
 
     def get_permissions(self, obj):
         return sorted(
@@ -208,6 +243,7 @@ class ChangePasswordSerializer(serializers.Serializer):
         user = self.context["request"].user
         user.set_password(self.validated_data["new_password"])
         user.save(update_fields=["password"])
+        blacklist_user_refresh_tokens(user)
         return user
 
 

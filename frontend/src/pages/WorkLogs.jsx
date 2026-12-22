@@ -14,7 +14,6 @@ import { useToast } from '../context/ToastContext'
 import { useList } from '../hooks/useList'
 import {
   Avatar,
-  Badge,
   Card,
   ConfirmDialog,
   EmptyState,
@@ -252,7 +251,7 @@ export default function WorkLogs() {
             subtitle="Edit or remove your own entries while the project is active."
             actions={
               <div className="inline-controls">
-                <input type="month" value={month} onChange={(event) => setMonth(event.target.value)} />
+                <input type="month" aria-label="Month" value={month} onChange={(event) => setMonth(event.target.value)} />
                 <button type="button" className="icon-btn" onClick={myLogs.reload} aria-label="Refresh"><RefreshCw size={16} /></button>
               </div>
             }
@@ -318,7 +317,7 @@ export default function WorkLogs() {
           bodyClassName="table-card-body"
         >
           <div className="filter-bar">
-            <input type="month" value={month} onChange={(event) => { setMonth(event.target.value); setPage(1) }} />
+            <input type="month" aria-label="Month" value={month} onChange={(event) => { setMonth(event.target.value); setPage(1) }} />
             <select value={userFilter} onChange={(event) => { setUserFilter(event.target.value); setPage(1) }}>
               <option value="">All employees</option>
               {users.results.map((item) => (

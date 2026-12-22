@@ -87,8 +87,13 @@ class AttendanceViewSet(viewsets.ModelViewSet):
 
     def update(self, request, *args, **kwargs):
         instance = self.get_object()
-        if "user_id" in request.data and instance.user_id != int(request.data["user_id"]):
-            raise ValidationError({"user_id": "The owner of an attendance record cannot be changed."})
+        if "user_id" in request.data:
+            try:
+                owner_id = int(request.data["user_id"])
+            except (TypeError, ValueError):
+                raise ValidationError({"user_id": "The owner must be a valid user id."})
+            if instance.user_id != owner_id:
+                raise ValidationError({"user_id": "The owner of an attendance record cannot be changed."})
         return super().update(request, *args, **kwargs)
 
     @action(detail=False, methods=["get"])
