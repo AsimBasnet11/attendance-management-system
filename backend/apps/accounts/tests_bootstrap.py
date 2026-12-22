@@ -7,7 +7,7 @@ from django.core.management import call_command
 from django.core.management.base import CommandError
 from django.test import TestCase
 
-from apps.accounts.models import User
+from apps.accounts.models import Role, User
 
 
 def make_plain_user(username):
@@ -75,3 +75,51 @@ class BootstrapAdminCommandTests(TestCase):
     def test_command_unknown_username_errors(self):
         with self.assertRaises(CommandError):
             call_command("bootstrap_admin", "no_such_user")
+
+
+class BootstrapEarliestUserMigrationTests(TestCase):
+    def _run_migration_0003(self):
+        migration = importlib.import_module(
+            "apps.accounts.migrations.0003_bootstrap_earliest_user_if_no_admin"
+        )
+        migration.bootstrap_earliest_user(django_apps, None)
+
+    def test_promotes_earliest_active_when_no_admin_exists(self):
+        inactive_first = make_plain_user("boot3_inactive_first")
+        inactive_first.is_active = False
+        inactive_first.save(update_fields=["is_active"])
+        active_second = make_plain_user("boot3_active_second")
+        make_plain_user("boot3_third")
+
+        self._run_migration_0003()
+
+        active_second.refresh_from_db()
+        self.assertEqual(active_second.role.slug, "administrator")
+        self.assertTrue(active_second.is_superuser)
+        inactive_first.refresh_from_db()
+        self.assertIsNone(inactive_first.role)
+
+    def test_noop_when_a_superuser_exists(self):
+        make_plain_user("boot3_plain")
+        User.objects.create_superuser(
+            username="boot3_root",
+            email="boot3_root@example.com",
+            password="Str0ng@Pass7",
+            employee_code="BOOT3ROOT",
+        )
+        self._run_migration_0003()
+        plain = User.objects.get(username="boot3_plain")
+        self.assertIsNone(plain.role)
+        self.assertFalse(plain.is_superuser)
+
+    def test_noop_when_administrator_role_user_exists(self):
+        admin = make_plain_user("boot3_existing_admin")
+        admin.role = Role.objects.get(slug="administrator")
+        admin.save(update_fields=["role"])
+        plain = make_plain_user("boot3_plain2")
+
+        self._run_migration_0003()
+
+        plain.refresh_from_db()
+        self.assertIsNone(plain.role)
+        self.assertFalse(plain.is_superuser)
